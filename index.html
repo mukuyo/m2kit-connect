@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>M2Kit で許可</title>
+<!--
+  M2Kit's Claude connector sign-in page (#266). Published on GitHub Pages
+  (mukuyo/m2kit-connect) because Supabase serves Edge Function HTML on
+  *.supabase.co as text/plain. The connector's /authorize sends Claude's
+  sign-in here with an unguessable request id; "M2Kit で許可" opens the
+  signed-in M2Kit app, which approves the request with the user's session.
+  This page only polls the connector for that request and follows the
+  redirect the connector returns (always a callback the client registered).
+  Source: web/claude-connect/index.html in the M2Kit repository.
+-->
+<style>
+:root{color-scheme:light dark;--bg:#0f1115;--fg:#f2f4f8;--muted:#9aa3b2;--card:#1a1d24}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fa;--fg:#12151b;--muted:#5b6575;--card:#fff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Segoe UI",sans-serif}
+main{max-width:440px;margin:0 auto;padding:40px 16px}
+.card{background:var(--card);border-radius:22px;padding:24px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.mark{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#7dd3fc,#8b9eff);display:grid;place-items:center;font-size:24px;color:#0b0d12;margin-bottom:12px}
+h1{font-size:22px;margin:0 0 8px}p{color:var(--muted);margin:8px 0}
+a.button{display:block;text-align:center;margin-top:20px;padding:14px;border-radius:14px;
+  background:linear-gradient(135deg,#7dd3fc,#8b9eff);color:#0b0d12;font-weight:700;text-decoration:none}
+.small{font-size:13px}.host{font-weight:600;color:var(--fg)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main><div class="card">
+  <div class="mark" aria-hidden="true">✦</div>
+  <h1 id="title">Claude を M2Kit につなぐ</h1>
+  <p id="lead"></p>
+  <a class="button hidden" id="open" href="#">M2Kit で許可</a>
+  <p class="small" id="note"></p>
+  <p class="small" id="hint"></p>
+</div></main>
+<script>
+(function () {
+  var ja = (navigator.language || "").toLowerCase().indexOf("ja") === 0;
+  var t = function (j, e) { return ja ? j : e; };
+  document.documentElement.lang = ja ? "ja" : "en";
+  var q = new URLSearchParams(location.search);
+  var request = q.get("request") || "";
+  // The connector itself; another one only when this page runs locally (tests).
+  var api = "https://ytrxreqblzzktypymazw.supabase.co/functions/v1/cad-connector";
+  if ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && q.get("api")) api = q.get("api");
+  var $ = function (id) { return document.getElementById(id); };
+  $("title").textContent = t("Claude を M2Kit につなぐ", "Connect Claude to M2Kit");
+  document.title = t("M2Kit で許可", "Allow in M2Kit");
+  function stop(text) { $("lead").textContent = text; $("open").classList.add("hidden"); $("note").textContent = ""; $("hint").textContent = ""; }
+  if (q.get("error") || !/^[0-9a-f-]{36}$/.test(request)) {
+    stop(t("この接続の申し込みが正しくありません。Claude でもう一度つないでください。", "This connection request is not valid. Connect again in Claude."));
+    return;
+  }
+  $("open").href = "m2kit://claude-connect?request=" + request;
+  $("open").textContent = t("M2Kit で許可", "Allow in M2Kit");
+  $("note").textContent = t("M2Kit が開いたら「つなぐ」を押し、この画面に戻ってください。自動で次に進みます。",
+    "When M2Kit opens, press Connect, then come back here. This page continues on its own.");
+  $("hint").textContent = t("M2Kit にはこの端末でログインしておいてください。", "Sign in to M2Kit on this device first.");
+  var shown = false;
+  function poll() {
+    fetch(api + "/authorize/status?request=" + encodeURIComponent(request), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!shown && j.client_name) {
+          shown = true;
+          $("lead").textContent = t(j.client_name + "（" + j.redirect_host + "）が、あなたの M2Kit で新しいモデルを作れるようになります。今あるモデルは変えません。",
+            j.client_name + " (" + j.redirect_host + ") will be able to build new models in your M2Kit. Existing models are never changed.");
+          $("open").classList.remove("hidden");
+        }
+        if (j.redirect) {
+          $("note").textContent = j.status === "approved" ? t("つなぎました。Claude に戻ります…", "Connected. Returning to Claude…")
+                                                          : t("つなぎませんでした。Claude に戻ります…", "Not connected. Returning to Claude…");
+          location.replace(j.redirect);
+          return;
+        }
+        if (j.status === "expired" || j.status === "invalid") {
+          stop(t("この接続の申し込みは期限が切れました。Claude でもう一度つないでください。", "This connection request has expired. Connect again in Claude."));
+          return;
+        }
+        setTimeout(poll, 1500);
+      })
+      .catch(function () { setTimeout(poll, 3000); });
+  }
+  poll();
+})();
+</script>
+</body>
+</html>
