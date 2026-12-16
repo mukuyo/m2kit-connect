@@ -45,9 +45,16 @@ a.button{display:block;text-align:center;margin-top:20px;padding:14px;border-rad
   document.documentElement.lang = ja ? "ja" : "en";
   var q = new URLSearchParams(location.search);
   var request = q.get("request") || "";
-  // The connector itself; another one only when this page runs locally (tests).
-  var api = "https://ytrxreqblzzktypymazw.supabase.co/functions/v1/cad-connector";
-  if ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && q.get("api")) api = q.get("api");
+  // The connector, on the host Claude was given (/authorize passes it as
+  // "api"): the redirect back carries that host as "iss", and Claude stops
+  // unless it is the issuer it read the metadata from (#278: this page
+  // asked the old host while new connections use m2kit.supabase.co).
+  // Another one only when this page runs locally (tests).
+  var known = ["https://m2kit.supabase.co/functions/v1/cad-connector",
+               "https://ytrxreqblzzktypymazw.supabase.co/functions/v1/cad-connector"];
+  var asked = q.get("api");
+  var local = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+  var api = asked && (known.indexOf(asked) >= 0 || local) ? asked : known[0];
   var $ = function (id) { return document.getElementById(id); };
   $("title").textContent = t("Claude を M2Kit につなぐ", "Connect Claude to M2Kit");
   document.title = t("M2Kit で許可", "Allow in M2Kit");
