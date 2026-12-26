@@ -40,6 +40,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #tip span{background:rgba(20,26,34,.82);color:#fff;border-radius:12px;padding:8px 14px;font-size:14px;text-align:center}
 #clear{position:absolute;top:10px;right:10px;background:var(--accent);color:#fff;border-radius:11px;padding:7px 13px;font-weight:600}
 #fit{position:absolute;top:10px;left:10px;background:#fff;border:1px solid var(--line);border-radius:11px;width:38px;height:38px;display:grid;place-items:center}
+#stage.walk{height:min(76vh,760px)}
+#walkTools{position:absolute;top:56px;left:10px;display:grid;gap:8px}
+#walkTools button{background:#fff;border:1px solid var(--line);border-radius:11px;min-width:38px;height:38px;display:grid;place-items:center;font-size:12px;font-weight:700;padding:0 7px;font-variant-numeric:tabular-nums}
+#walkTools button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#stick{position:absolute;left:16px;bottom:16px;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.6);border:1px solid rgba(120,140,160,.45);touch-action:none}
+#stick i{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(20,40,70,.35)}
+#stage.walk #tip{bottom:auto;top:10px;left:66px;right:66px}
 h2{font-size:16px;margin:22px 2px 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
@@ -63,13 +70,18 @@ a{color:var(--accent)}
     <h1 id="title"></h1>
     <p id="facts"></p>
     <div class="bar">
-      <div class="seg"><button id="planTab" aria-pressed="true"></button><button id="modelTab" aria-pressed="false"></button></div>
+      <div class="seg"><button id="planTab" aria-pressed="true"></button><button id="modelTab" aria-pressed="false"></button><button id="walkTab" aria-pressed="false"></button></div>
       <span class="grow"></span>
       <div class="seg"><button id="metric" aria-pressed="true">m</button><button id="feet" aria-pressed="false">ft</button></div>
     </div>
     <div id="stage">
       <canvas id="gl"></canvas><canvas id="over"></canvas>
       <button id="fit"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button>
+      <div id="walkTools" class="hidden">
+        <button id="ruler" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2 13.5 13.5 2 18 6.5 6.5 18zM5.5 10l2 2M8.5 7l2.6 2.6M11.5 4l2 2"/></svg></button>
+        <button id="eye"></button>
+      </div>
+      <div id="stick" class="hidden"><i></i></div>
       <button id="clear" class="hidden"></button>
       <div id="tip"><span></span></div>
     </div>
@@ -85,23 +97,23 @@ a{color:var(--accent)}
 (function () {
 // ---------------------------------------------------------------- words
 var W = {
-en:{plan:"Floor plan",model:"3D",clear:"Clear",fit:"Show all",a:"Tap two places to measure between them",b:"Tap the second place",sizes:"Sizes",csv:"Save as a table (CSV)",dxf:"Drawing for design software (DXF)",name:"Item",width:"Width",depth:"Depth",height:"Height",area:"Floor area",ceiling:"Ceiling",wall:"Wall",door:"Door",window:"Window",opening:"Opening",note:"Scanned with a phone or tablet: sizes are a guide. Measure on site before ordering or building.",app:"Made with M2Kit, the app that scans rooms",goneT:"This link no longer works",goneX:"The person who sent it stopped it, or the address is incomplete.",loadT:"Opening the room…",offT:"Could not connect",offX:"Check your connection and open the link again.",
+en:{walk:"Walk inside",wTouch:"Drag to look around, tap the floor to walk there",wMouse:"Drag to look, click the floor or use W A S D to walk",ruler:"Measure",eye:"Eye height",start:"Back to the start",plan:"Floor plan",model:"3D",clear:"Clear",fit:"Show all",a:"Tap two places to measure between them",b:"Tap the second place",sizes:"Sizes",csv:"Save as a table (CSV)",dxf:"Drawing for design software (DXF)",name:"Item",width:"Width",depth:"Depth",height:"Height",area:"Floor area",ceiling:"Ceiling",wall:"Wall",door:"Door",window:"Window",opening:"Opening",note:"Scanned with a phone or tablet: sizes are a guide. Measure on site before ordering or building.",app:"Made with M2Kit, the app that scans rooms",goneT:"This link no longer works",goneX:"The person who sent it stopped it, or the address is incomplete.",loadT:"Opening the room…",offT:"Could not connect",offX:"Check your connection and open the link again.",
  f:"Storage,Refrigerator,Stove,Bed,Sink,Washer,Toilet,Bathtub,Oven,Dishwasher,Table,Sofa,Chair,Fireplace,TV,Stairs,Object",r:"Living room,Kitchen,Dining room,Bedroom,Bathroom"},
-ja:{plan:"間取り図",model:"3D",clear:"消す",fit:"全体を見る",a:"2 か所を押すと、間の長さを測れます",b:"もう 1 か所を押してください",sizes:"寸法",csv:"表で保存（CSV）",dxf:"設計ソフト用の図面（DXF）",name:"場所",width:"幅",depth:"奥行き",height:"高さ",area:"床面積",ceiling:"天井の高さ",wall:"壁",door:"ドア",window:"窓",opening:"開口部",note:"スマートフォンやタブレットで読み取った寸法で、目安です。注文や工事の前に、現地で測ってください。",app:"部屋をスキャンできるアプリ M2Kit で作成",goneT:"このリンクは開けません",goneX:"送った人が止めたか、アドレスが途中で切れています。",loadT:"部屋を開いています…",offT:"つながりませんでした",offX:"電波を確かめて、もう一度リンクを開いてください。",
+ja:{walk:"中を歩く",wTouch:"なぞると見回せます。床を押すとそこまで歩きます",wMouse:"ドラッグで見回し、床のクリックか W A S D で歩きます",ruler:"測る",eye:"目の高さ",start:"最初の場所へ",plan:"間取り図",model:"3D",clear:"消す",fit:"全体を見る",a:"2 か所を押すと、間の長さを測れます",b:"もう 1 か所を押してください",sizes:"寸法",csv:"表で保存（CSV）",dxf:"設計ソフト用の図面（DXF）",name:"場所",width:"幅",depth:"奥行き",height:"高さ",area:"床面積",ceiling:"天井の高さ",wall:"壁",door:"ドア",window:"窓",opening:"開口部",note:"スマートフォンやタブレットで読み取った寸法で、目安です。注文や工事の前に、現地で測ってください。",app:"部屋をスキャンできるアプリ M2Kit で作成",goneT:"このリンクは開けません",goneX:"送った人が止めたか、アドレスが途中で切れています。",loadT:"部屋を開いています…",offT:"つながりませんでした",offX:"電波を確かめて、もう一度リンクを開いてください。",
  f:"収納,冷蔵庫,コンロ,ベッド,流し・洗面台,洗濯機,トイレ,浴槽,オーブン,食洗機,テーブル,ソファ,椅子,暖炉,テレビ,階段,家具",r:"リビング,キッチン,ダイニング,寝室,浴室・洗面"},
-de:{plan:"Grundriss",model:"3D",clear:"Löschen",fit:"Alles zeigen",a:"Zwei Stellen antippen, um den Abstand zu messen",b:"Zweite Stelle antippen",sizes:"Maße",csv:"Als Tabelle sichern (CSV)",dxf:"Zeichnung für CAD-Programme (DXF)",name:"Element",width:"Breite",depth:"Tiefe",height:"Höhe",area:"Grundfläche",ceiling:"Raumhöhe",wall:"Wand",door:"Tür",window:"Fenster",opening:"Öffnung",note:"Mit Handy oder Tablet gescannt: Die Maße sind Richtwerte. Vor Bestellung oder Bau vor Ort nachmessen.",app:"Erstellt mit M2Kit, der App zum Scannen von Räumen",goneT:"Dieser Link funktioniert nicht mehr",goneX:"Er wurde beendet oder die Adresse ist unvollständig.",loadT:"Raum wird geöffnet…",offT:"Keine Verbindung",offX:"Prüfe die Verbindung und öffne den Link erneut.",
+de:{walk:"Begehen",wTouch:"Ziehen zum Umsehen, Boden antippen zum Hingehen",wMouse:"Ziehen zum Umsehen, Klick auf den Boden oder W A S D zum Gehen",ruler:"Messen",eye:"Augenhöhe",start:"Zum Startpunkt",plan:"Grundriss",model:"3D",clear:"Löschen",fit:"Alles zeigen",a:"Zwei Stellen antippen, um den Abstand zu messen",b:"Zweite Stelle antippen",sizes:"Maße",csv:"Als Tabelle sichern (CSV)",dxf:"Zeichnung für CAD-Programme (DXF)",name:"Element",width:"Breite",depth:"Tiefe",height:"Höhe",area:"Grundfläche",ceiling:"Raumhöhe",wall:"Wand",door:"Tür",window:"Fenster",opening:"Öffnung",note:"Mit Handy oder Tablet gescannt: Die Maße sind Richtwerte. Vor Bestellung oder Bau vor Ort nachmessen.",app:"Erstellt mit M2Kit, der App zum Scannen von Räumen",goneT:"Dieser Link funktioniert nicht mehr",goneX:"Er wurde beendet oder die Adresse ist unvollständig.",loadT:"Raum wird geöffnet…",offT:"Keine Verbindung",offX:"Prüfe die Verbindung und öffne den Link erneut.",
  f:"Schrank,Kühlschrank,Herd,Bett,Waschbecken,Waschmaschine,Toilette,Badewanne,Backofen,Geschirrspüler,Tisch,Sofa,Stuhl,Kamin,Fernseher,Treppe,Möbel",r:"Wohnzimmer,Küche,Esszimmer,Schlafzimmer,Badezimmer"},
-es:{plan:"Plano",model:"3D",clear:"Borrar",fit:"Ver todo",a:"Toca dos puntos para medir la distancia",b:"Toca el segundo punto",sizes:"Medidas",csv:"Guardar como tabla (CSV)",dxf:"Dibujo para programas de diseño (DXF)",name:"Elemento",width:"Ancho",depth:"Fondo",height:"Alto",area:"Superficie",ceiling:"Techo",wall:"Pared",door:"Puerta",window:"Ventana",opening:"Abertura",note:"Escaneado con un móvil o una tableta: las medidas son orientativas. Mide en el lugar antes de pedir o construir.",app:"Hecho con M2Kit, la app que escanea habitaciones",goneT:"Este enlace ya no funciona",goneX:"Quien lo envió lo ha detenido o la dirección está incompleta.",loadT:"Abriendo la habitación…",offT:"No se pudo conectar",offX:"Revisa la conexión y abre el enlace de nuevo.",
+es:{walk:"Recorrer",wTouch:"Arrastra para mirar y toca el suelo para ir allí",wMouse:"Arrastra para mirar; haz clic en el suelo o usa W A S D para andar",ruler:"Medir",eye:"Altura de los ojos",start:"Volver al inicio",plan:"Plano",model:"3D",clear:"Borrar",fit:"Ver todo",a:"Toca dos puntos para medir la distancia",b:"Toca el segundo punto",sizes:"Medidas",csv:"Guardar como tabla (CSV)",dxf:"Dibujo para programas de diseño (DXF)",name:"Elemento",width:"Ancho",depth:"Fondo",height:"Alto",area:"Superficie",ceiling:"Techo",wall:"Pared",door:"Puerta",window:"Ventana",opening:"Abertura",note:"Escaneado con un móvil o una tableta: las medidas son orientativas. Mide en el lugar antes de pedir o construir.",app:"Hecho con M2Kit, la app que escanea habitaciones",goneT:"Este enlace ya no funciona",goneX:"Quien lo envió lo ha detenido o la dirección está incompleta.",loadT:"Abriendo la habitación…",offT:"No se pudo conectar",offX:"Revisa la conexión y abre el enlace de nuevo.",
  f:"Armario,Nevera,Cocina,Cama,Lavabo,Lavadora,Inodoro,Bañera,Horno,Lavavajillas,Mesa,Sofá,Silla,Chimenea,Televisor,Escalera,Mueble",r:"Sala de estar,Cocina,Comedor,Dormitorio,Baño"},
-fr:{plan:"Plan",model:"3D",clear:"Effacer",fit:"Tout voir",a:"Touchez deux points pour mesurer la distance",b:"Touchez le second point",sizes:"Dimensions",csv:"Enregistrer en tableau (CSV)",dxf:"Dessin pour logiciels de conception (DXF)",name:"Élément",width:"Largeur",depth:"Profondeur",height:"Hauteur",area:"Surface au sol",ceiling:"Plafond",wall:"Mur",door:"Porte",window:"Fenêtre",opening:"Ouverture",note:"Scanné avec un téléphone ou une tablette : dimensions indicatives. Mesurez sur place avant de commander ou de construire.",app:"Créé avec M2Kit, l’app qui scanne les pièces",goneT:"Ce lien ne fonctionne plus",goneX:"Il a été arrêté ou l’adresse est incomplète.",loadT:"Ouverture de la pièce…",offT:"Connexion impossible",offX:"Vérifiez la connexion et rouvrez le lien.",
+fr:{walk:"Visiter",wTouch:"Glissez pour regarder, touchez le sol pour y aller",wMouse:"Glissez pour regarder, cliquez sur le sol ou utilisez W A S D pour marcher",ruler:"Mesurer",eye:"Hauteur des yeux",start:"Revenir au départ",plan:"Plan",model:"3D",clear:"Effacer",fit:"Tout voir",a:"Touchez deux points pour mesurer la distance",b:"Touchez le second point",sizes:"Dimensions",csv:"Enregistrer en tableau (CSV)",dxf:"Dessin pour logiciels de conception (DXF)",name:"Élément",width:"Largeur",depth:"Profondeur",height:"Hauteur",area:"Surface au sol",ceiling:"Plafond",wall:"Mur",door:"Porte",window:"Fenêtre",opening:"Ouverture",note:"Scanné avec un téléphone ou une tablette : dimensions indicatives. Mesurez sur place avant de commander ou de construire.",app:"Créé avec M2Kit, l’app qui scanne les pièces",goneT:"Ce lien ne fonctionne plus",goneX:"Il a été arrêté ou l’adresse est incomplète.",loadT:"Ouverture de la pièce…",offT:"Connexion impossible",offX:"Vérifiez la connexion et rouvrez le lien.",
  f:"Rangement,Réfrigérateur,Cuisinière,Lit,Évier,Lave-linge,Toilettes,Baignoire,Four,Lave-vaisselle,Table,Canapé,Chaise,Cheminée,Télévision,Escalier,Meuble",r:"Séjour,Cuisine,Salle à manger,Chambre,Salle de bains"},
-it:{plan:"Planimetria",model:"3D",clear:"Cancella",fit:"Mostra tutto",a:"Tocca due punti per misurare la distanza",b:"Tocca il secondo punto",sizes:"Misure",csv:"Salva come tabella (CSV)",dxf:"Disegno per programmi di progettazione (DXF)",name:"Elemento",width:"Larghezza",depth:"Profondità",height:"Altezza",area:"Superficie",ceiling:"Soffitto",wall:"Parete",door:"Porta",window:"Finestra",opening:"Apertura",note:"Scansione con telefono o tablet: le misure sono indicative. Misura sul posto prima di ordinare o costruire.",app:"Creato con M2Kit, l’app che scansiona le stanze",goneT:"Questo link non funziona più",goneX:"È stato interrotto o l’indirizzo è incompleto.",loadT:"Apertura della stanza…",offT:"Connessione non riuscita",offX:"Controlla la connessione e riapri il link.",
+it:{walk:"Cammina",wTouch:"Trascina per guardarti intorno, tocca il pavimento per andarci",wMouse:"Trascina per guardare, fai clic sul pavimento o usa W A S D per camminare",ruler:"Misura",eye:"Altezza degli occhi",start:"Torna all’inizio",plan:"Planimetria",model:"3D",clear:"Cancella",fit:"Mostra tutto",a:"Tocca due punti per misurare la distanza",b:"Tocca il secondo punto",sizes:"Misure",csv:"Salva come tabella (CSV)",dxf:"Disegno per programmi di progettazione (DXF)",name:"Elemento",width:"Larghezza",depth:"Profondità",height:"Altezza",area:"Superficie",ceiling:"Soffitto",wall:"Parete",door:"Porta",window:"Finestra",opening:"Apertura",note:"Scansione con telefono o tablet: le misure sono indicative. Misura sul posto prima di ordinare o costruire.",app:"Creato con M2Kit, l’app che scansiona le stanze",goneT:"Questo link non funziona più",goneX:"È stato interrotto o l’indirizzo è incompleto.",loadT:"Apertura della stanza…",offT:"Connessione non riuscita",offX:"Controlla la connessione e riapri il link.",
  f:"Armadio,Frigorifero,Fornello,Letto,Lavandino,Lavatrice,WC,Vasca,Forno,Lavastoviglie,Tavolo,Divano,Sedia,Camino,Televisore,Scale,Mobile",r:"Soggiorno,Cucina,Sala da pranzo,Camera,Bagno"},
-nl:{plan:"Plattegrond",model:"3D",clear:"Wissen",fit:"Alles tonen",a:"Tik op twee plekken om de afstand te meten",b:"Tik op de tweede plek",sizes:"Maten",csv:"Opslaan als tabel (CSV)",dxf:"Tekening voor ontwerpsoftware (DXF)",name:"Onderdeel",width:"Breedte",depth:"Diepte",height:"Hoogte",area:"Vloeroppervlak",ceiling:"Plafond",wall:"Muur",door:"Deur",window:"Raam",opening:"Opening",note:"Gescand met een telefoon of tablet: de maten zijn een richtlijn. Meet ter plaatse voordat je bestelt of bouwt.",app:"Gemaakt met M2Kit, de app die kamers scant",goneT:"Deze link werkt niet meer",goneX:"De link is gestopt of het adres is onvolledig.",loadT:"Kamer wordt geopend…",offT:"Geen verbinding",offX:"Controleer de verbinding en open de link opnieuw.",
+nl:{walk:"Rondlopen",wTouch:"Sleep om rond te kijken, tik op de vloer om erheen te lopen",wMouse:"Sleep om te kijken, klik op de vloer of gebruik W A S D om te lopen",ruler:"Meten",eye:"Ooghoogte",start:"Terug naar het begin",plan:"Plattegrond",model:"3D",clear:"Wissen",fit:"Alles tonen",a:"Tik op twee plekken om de afstand te meten",b:"Tik op de tweede plek",sizes:"Maten",csv:"Opslaan als tabel (CSV)",dxf:"Tekening voor ontwerpsoftware (DXF)",name:"Onderdeel",width:"Breedte",depth:"Diepte",height:"Hoogte",area:"Vloeroppervlak",ceiling:"Plafond",wall:"Muur",door:"Deur",window:"Raam",opening:"Opening",note:"Gescand met een telefoon of tablet: de maten zijn een richtlijn. Meet ter plaatse voordat je bestelt of bouwt.",app:"Gemaakt met M2Kit, de app die kamers scant",goneT:"Deze link werkt niet meer",goneX:"De link is gestopt of het adres is onvolledig.",loadT:"Kamer wordt geopend…",offT:"Geen verbinding",offX:"Controleer de verbinding en open de link opnieuw.",
  f:"Kast,Koelkast,Fornuis,Bed,Wastafel,Wasmachine,Toilet,Bad,Oven,Vaatwasser,Tafel,Bank,Stoel,Open haard,Tv,Trap,Meubel",r:"Woonkamer,Keuken,Eetkamer,Slaapkamer,Badkamer"},
-pt:{plan:"Planta",model:"3D",clear:"Limpar",fit:"Ver tudo",a:"Toque em dois pontos para medir a distância",b:"Toque no segundo ponto",sizes:"Medidas",csv:"Guardar como tabela (CSV)",dxf:"Desenho para programas de projeto (DXF)",name:"Elemento",width:"Largura",depth:"Profundidade",height:"Altura",area:"Área do piso",ceiling:"Teto",wall:"Parede",door:"Porta",window:"Janela",opening:"Abertura",note:"Digitalizado com telemóvel ou tablet: as medidas são indicativas. Meça no local antes de encomendar ou construir.",app:"Feito com M2Kit, a app que digitaliza divisões",goneT:"Esta ligação já não funciona",goneX:"Foi terminada ou o endereço está incompleto.",loadT:"A abrir a divisão…",offT:"Não foi possível ligar",offX:"Verifique a ligação e abra o endereço de novo.",
+pt:{walk:"Percorrer",wTouch:"Arraste para olhar em volta, toque no chão para ir até lá",wMouse:"Arraste para olhar, clique no chão ou use W A S D para andar",ruler:"Medir",eye:"Altura dos olhos",start:"Voltar ao início",plan:"Planta",model:"3D",clear:"Limpar",fit:"Ver tudo",a:"Toque em dois pontos para medir a distância",b:"Toque no segundo ponto",sizes:"Medidas",csv:"Guardar como tabela (CSV)",dxf:"Desenho para programas de projeto (DXF)",name:"Elemento",width:"Largura",depth:"Profundidade",height:"Altura",area:"Área do piso",ceiling:"Teto",wall:"Parede",door:"Porta",window:"Janela",opening:"Abertura",note:"Digitalizado com telemóvel ou tablet: as medidas são indicativas. Meça no local antes de encomendar ou construir.",app:"Feito com M2Kit, a app que digitaliza divisões",goneT:"Esta ligação já não funciona",goneX:"Foi terminada ou o endereço está incompleto.",loadT:"A abrir a divisão…",offT:"Não foi possível ligar",offX:"Verifique a ligação e abra o endereço de novo.",
  f:"Armário,Frigorífico,Fogão,Cama,Lavatório,Máquina de lavar,Sanita,Banheira,Forno,Máquina de loiça,Mesa,Sofá,Cadeira,Lareira,Televisor,Escadas,Móvel",r:"Sala de estar,Cozinha,Sala de jantar,Quarto,Casa de banho"},
-zh:{plan:"平面图",model:"3D",clear:"清除",fit:"显示全部",a:"点两个位置，即可测量距离",b:"请点第二个位置",sizes:"尺寸",csv:"保存为表格（CSV）",dxf:"供设计软件使用的图纸（DXF）",name:"项目",width:"宽",depth:"深",height:"高",area:"地面面积",ceiling:"层高",wall:"墙",door:"门",window:"窗",opening:"开口",note:"由手机或平板扫描，尺寸仅供参考。订购或施工前请现场测量。",app:"由可扫描房间的应用 M2Kit 制作",goneT:"此链接已失效",goneX:"发送者已停止分享，或网址不完整。",loadT:"正在打开房间…",offT:"无法连接",offX:"请检查网络后重新打开链接。",
+zh:{walk:"走进房间",wTouch:"拖动可环顾四周，点按地面即可走过去",wMouse:"拖动可环顾，点击地面或用 W A S D 行走",ruler:"测量",eye:"视线高度",start:"回到起点",plan:"平面图",model:"3D",clear:"清除",fit:"显示全部",a:"点两个位置，即可测量距离",b:"请点第二个位置",sizes:"尺寸",csv:"保存为表格（CSV）",dxf:"供设计软件使用的图纸（DXF）",name:"项目",width:"宽",depth:"深",height:"高",area:"地面面积",ceiling:"层高",wall:"墙",door:"门",window:"窗",opening:"开口",note:"由手机或平板扫描，尺寸仅供参考。订购或施工前请现场测量。",app:"由可扫描房间的应用 M2Kit 制作",goneT:"此链接已失效",goneX:"发送者已停止分享，或网址不完整。",loadT:"正在打开房间…",offT:"无法连接",offX:"请检查网络后重新打开链接。",
  f:"收纳柜,冰箱,炉灶,床,水槽,洗衣机,马桶,浴缸,烤箱,洗碗机,桌子,沙发,椅子,壁炉,电视,楼梯,家具",r:"客厅,厨房,餐厅,卧室,卫生间"}
 };
 var CATS = "storage,refrigerator,stove,bed,sink,washerDryer,toilet,bathtub,oven,dishwasher,table,sofa,chair,fireplace,television,stairs,object".split(",");
@@ -198,12 +210,14 @@ function text(s, x, y, o) {
 function paint() {
   if (!R) return;
   c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.clearRect(0, 0, w, h);
-  glc.classList.toggle("hidden", mode !== "model");
+  glc.classList.toggle("hidden", mode === "plan");
   if (mode === "plan") paintPlan(); else paintModel();
   paintMarks();
   $("clear").classList.toggle("hidden", !marks.length);
-  $("tip").firstElementChild.textContent = marks.length === 1 ? T.b : T.a;
-  $("tip").classList.toggle("hidden", marks.length === 2);
+  var strolling = mode === "walk" && !me.ruler;
+  $("tip").firstElementChild.textContent = strolling ? (touch ? T.wTouch : T.wMouse) : marks.length === 1 ? T.b : T.a;
+  $("tip").classList.toggle("hidden", strolling ? me.moved : marks.length === 2);
+  if (mode === "walk") paintMap();
 }
 function paintPlan() {
   var k = scale(), thick = Math.max(4, Math.min(11, k * 0.1));
@@ -242,7 +256,14 @@ function outward(s) {
 function furnitureName(f) { return word(T.f, CATS, f.cat) || T.f.split(",").pop(); }
 function paintMarks() {
   if (!marks.length) return;
-  var p = marks.map(function (m) { return mode === "plan" ? toScreen([m[0], m[2]]) : project(m); });
+  var ends = marks;
+  if (mode === "walk") {
+    // An end behind the viewer: the line is drawn up to where it leaves view.
+    var ahead = marks.map(function (m) { var z = M.axes[2]; return (eye[0] - m[0]) * z[0] + (eye[1] - m[1]) * z[1] + (eye[2] - m[2]) * z[2]; }), near = 0.06;
+    if (ahead.every(function (a) { return a < near; })) return;
+    ends = marks.map(function (m, i) { var o = marks[1 - i]; if (ahead[i] >= near) return m; var t = (near - ahead[i]) / (ahead[1 - i] - ahead[i]); return m.map(function (v, k) { return v + (o[k] - v) * t; }); });
+  }
+  var p = ends.map(function (m) { return mode === "plan" ? toScreen([m[0], m[2]]) : project(m); });
   if (p.some(function (v) { return !v; })) return;
   c2.strokeStyle = "#e4572e"; c2.lineWidth = 2.5; c2.lineCap = "round";
   if (p[1]) { c2.beginPath(); c2.moveTo(p[0][0], p[0][1]); c2.lineTo(p[1][0], p[1][1]); c2.stroke(); }
@@ -267,6 +288,10 @@ function build() {
   var part = function (o) { var p = { v: [], l: [], t: [], at: null, n: null, glass: false }; for (var k in o) p[k] = o[k]; parts.push(p); return p; };
   R.floors.forEach(function (poly) {
     var p = part({}); ears(poly).forEach(function (t) { var a = t.map(function (q) { return [q[0], 0, q[1]]; }); add(p, a[0], a[1], a[2], a[2], [0.86, 0.81, 0.74], 1, [0, 1, 0]); });
+  });
+  var highs = R.s.filter(function (s) { return !s.kind; }).map(function (s) { return s.hi; }).sort(function (x, y) { return x - y; }), roof = highs.length ? highs[highs.length >> 1] : R.top;
+  R.floors.forEach(function (poly) {
+    var p = part({ roof: true }); ears(poly).forEach(function (t) { var a = t.map(function (q) { return [q[0], roof, q[1]]; }); add(p, a[0], a[1], a[2], a[2], [0.99, 0.99, 0.985], 1, [0, 0, 0]); });
   });
   R.s.forEach(function (s) {
     for (var i = 1; i < s.path.length; i++) {
@@ -296,7 +321,7 @@ function build() {
     for (var i = 0; i < 4; i++) { var d = dist(g[i], g[(i + 1) % 4]) || 1; add(p, V(i, lo), V(i + 1, lo), V(i + 1, hi), V(i, hi), c, 1, [(g[(i + 1) % 4][1] - g[i][1]) / d, 0, 0]); line(p, V(i, hi), V(i + 1, hi)); line(p, V(i, lo), V(i, hi)); }
   });
   ranges = []; tris = []; var data = [], count = 0;
-  parts.forEach(function (p) { ["v", "l"].forEach(function (k) { if (!p[k].length) return; ranges.push({ from: count, n: p[k].length / 7, line: k === "l", glass: p.glass && k === "v", at: p.at, normal: p.n }); count += p[k].length / 7; for (var i = 0; i < p[k].length; i++) data.push(p[k][i]); }); p.t.forEach(function (t) { tris.push({ p: t, at: p.at, normal: p.n }); }); });
+  parts.forEach(function (p) { ["v", "l"].forEach(function (k) { if (!p[k].length) return; ranges.push({ from: count, n: p[k].length / 7, line: k === "l", glass: p.glass && k === "v", at: p.at, normal: p.n, roof: p.roof }); count += p[k].length / 7; for (var i = 0; i < p[k].length; i++) data.push(p[k][i]); }); p.t.forEach(function (t) { tris.push({ p: t, at: p.at, normal: p.n, roof: p.roof }); }); });
   return new Float32Array(data);
 }
 function ears(poly) {
@@ -330,11 +355,15 @@ function startGL() {
   return true;
 }
 function lookFrom() {
+  if (mode === "walk") { stand(); return; }
   var span = Math.hypot(R.box[2] - R.box[0], R.box[3] - R.box[1], R.top), fov = 0.75, far = span / (2 * Math.tan(fov / 2)) * 1.12 * Math.max(1, h / w) * cam.far;
   var target = [R.mid[0] + cam.x, R.top * 0.35, R.mid[1] + cam.z], cp = Math.cos(cam.pitch);
   eye = [target[0] + far * cp * Math.sin(cam.yaw), target[1] + far * Math.sin(cam.pitch), target[2] + far * cp * Math.cos(cam.yaw)];
+  aim(target, 1 / Math.tan(fov / 2) / (w / h), 1 / Math.tan(fov / 2), far / 100, far + span * 3);
+}
+function aim(target, A, f, near, end) {
   var sub = function (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }, cr = function (a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }, un = function (a) { var l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; }, dot = function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
-  var z = un(sub(eye, target)), x = un(cr([0, 1, 0], z)), y = cr(z, x), f = 1 / Math.tan(fov / 2), near = far / 100, end = far + span * 3, A = f / (w / h);
+  var z = un(sub(eye, target)), x = un(cr([0, 1, 0], z)), y = cr(z, x);
   var V = [x, y, z].map(function (r) { return [r[0], r[1], r[2], -dot(r, eye)]; });
   var P = function (r) { return [A * V[0][r], f * V[1][r], (end + near) / (near - end) * V[2][r] + (r === 3 ? 2 * end * near / (near - end) : 0), -V[2][r]]; };
   M = [].concat(P(0), P(1), P(2), P(3)); M.axes = [x, y, z]; M.f = f; M.A = A;
@@ -344,15 +373,17 @@ function project(p) {
   return o[3] <= 0 ? null : [(o[0] / o[3] + 1) / 2 * w, (1 - o[1] / o[3]) / 2 * h, o[2] / o[3]];
 }
 // Walls between the viewer and the room are left out, as in a doll's house.
-function shown(r) { return !r.normal || (eye[0] - r.at[0]) * r.normal[0] + (eye[2] - r.at[2]) * r.normal[2] > 0; }
+function shown(r) { if (mode === "walk") return true; return !r.roof && (!r.normal || (eye[0] - r.at[0]) * r.normal[0] + (eye[2] - r.at[2]) * r.normal[2] > 0); }
 function paintModel() {
   if (!gl && !startGL()) { setMode("plan"); return; }
   lookFrom(); gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(0.965, 0.978, 0.992, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(matrix, false, new Float32Array(M));
   gl.disable(gl.BLEND); ranges.forEach(function (r) { if (!r.glass && shown(r)) gl.drawArrays(r.line ? gl.LINES : gl.TRIANGLES, r.from, r.n); });
   gl.enable(gl.BLEND); ranges.forEach(function (r) { if (r.glass && shown(r)) gl.drawArrays(gl.TRIANGLES, r.from, r.n); });
-  R.f.forEach(function (f) { var p = project([(f.path[0][0] + f.path[2][0]) / 2, f.lo + f.h, (f.path[0][1] + f.path[2][1]) / 2]), q = f.path.map(function (v) { return project([v[0], f.lo + f.h, v[1]]); }), name = furnitureName(f); if (!p || q.some(function (v) { return !v; })) return; c2.font = "500 11px sans-serif"; if (c2.measureText(name).width < Math.max(dist(q[0], q[2]), dist(q[1], q[3])) * 0.8) text(name, p[0], p[1], { px: 11, color: "#33414f" }); });
+  R.f.forEach(function (f) { var p = project([(f.path[0][0] + f.path[2][0]) / 2, f.lo + f.h, (f.path[0][1] + f.path[2][1]) / 2]), q = f.path.map(function (v) { return project([v[0], f.lo + f.h, v[1]]); }), name = furnitureName(f); if (!p || q.some(function (v) { return !v; })) return; c2.font = "500 11px sans-serif"; if (c2.measureText(name).width < Math.max(dist(q[0], q[2]), dist(q[1], q[3])) * 0.8 && seen([(f.path[0][0] + f.path[2][0]) / 2, f.lo + f.h, (f.path[0][1] + f.path[2][1]) / 2], p)) text(name, p[0], p[1], { px: 11, color: "#33414f" }); });
 }
+// Inside the room a name is not written over what stands in front of it.
+function seen(at, s) { if (mode !== "walk") return true; var h = hit(s[0], s[1]); return !h || dist(eye, h) > dist(eye, at) - 0.25; }
 function hit(x, y) {
   lookFrom(); var a = M.axes, u = (2 * x / w - 1) / M.A, v = (1 - 2 * y / h) / M.f, d = [0, 1, 2].map(function (i) { return a[0][i] * u + a[1][i] * v - a[2][i]; }), best = null;
   tris.forEach(function (t) {
@@ -364,6 +395,122 @@ function hit(x, y) {
   });
   return best && [0, 1, 2].map(function (i) { return eye[i] + d[i] * best.k; });
 }
+
+// ---------------------------------------------------------------- walking
+// Seen from inside at eye height. A tap walks to that place in a straight
+// line and stops short of walls and furniture; nothing moves the walker to
+// another place instead, and changing between the views is immediate.
+var touch = window.matchMedia("(pointer:coarse)").matches, calm = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+var me = { x: 0, z: 0, yaw: 0, pitch: 0, tall: 1.6, ruler: false, moved: false, ready: false }, goal = null, held = {}, push = [0, 0], clock = 0, map = null;
+var BODY = 0.2, PACE = 1.4;
+function onFloor(x, z) { return R.floors.length ? R.floors.some(function (p) { return inside(p, x, z); }) : x > R.box[0] && x < R.box[2] && z > R.box[1] && z < R.box[3]; }
+function doorways() {
+  // Doors and openings with floor on both sides lead somewhere.
+  if (!R.ways) R.ways = R.s.filter(function (s) {
+    if (s.kind !== 1 && s.kind !== 3) return false; var a = s.path[0], b = s.path[s.path.length - 1], l = dist(a, b) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return onFloor(m[0] + n[0] * 0.45, m[1] + n[1] * 0.45) && onFloor(m[0] - n[0] * 0.45, m[1] - n[1] * 0.45);
+  });
+  return R.ways;
+}
+// How far a place is from the nearest wall or piece of furniture; below zero off the floor.
+function room(x, z) {
+  var p = [x, z], way = doorways().some(function (s) { var a = s.path[0], b = s.path[s.path.length - 1], o = onLine(a, b, p); return o.d < 0.4 && Math.min(dist(o.at, a), dist(o.at, b)) >= Math.min(BODY, dist(a, b) / 2 - 0.02); });
+  if (way) return BODY + 0.01; if (!onFloor(x, z)) return -1;
+  var free = 9;
+  R.s.forEach(function (s) { if (s.kind && s.wall) return; if (s.kind === 3) return; for (var i = 1; i < s.path.length; i++) free = Math.min(free, onLine(s.path[i - 1], s.path[i], p).d); });
+  R.f.forEach(function (f) { if (f.lo > 1.5 || f.lo + f.h < 0.15) return; if (inside(f.path, x, z)) { free = 0; return; } for (var i = 0; i < 4; i++) free = Math.min(free, onLine(f.path[i], f.path[(i + 1) % 4], p).d); });
+  return free;
+}
+function free(x, z) { return room(x, z) >= BODY; }
+function begin() {
+  if (!R.start) {
+    // Where the most of the room is seen: the place and direction with the longest sight lines.
+    var best = -1, at = R.mid, yaw = 0, gap = Math.max(0.25, Math.hypot(R.box[2] - R.box[0], R.box[3] - R.box[1]) / 40), wide = [];
+    [0.4, 0.2].forEach(function (clear) {
+      if (best >= 0) return;
+      for (var x = R.box[0] + gap / 2; x < R.box[2]; x += gap) for (var z = R.box[1] + gap / 2; z < R.box[3]; z += gap) {
+        if (room(x, z) < clear) continue;
+        for (var i = 0; i < 24; i++) { var sx = Math.sin(i * Math.PI / 12), sz = -Math.cos(i * Math.PI / 12), d = 0; while (d < 9 && onFloor(x + sx * d, z + sz * d)) d += 0.2; wide[i] = d; }
+        for (i = 0; i < 24; i++) { var sum = 0; for (var k = -2; k <= 2; k++) sum += wide[(i + k + 24) % 24]; if (sum > best + 0.3) { best = sum; at = [x, z]; yaw = i * Math.PI / 12; } }
+      }
+    });
+    R.start = [at[0], at[1], yaw];
+  }
+  goal = null; me.x = R.start[0]; me.z = R.start[1]; me.yaw = R.start[2]; me.pitch = -0.08; me.ready = true; draw();
+}
+function stand() {
+  if (!me.ready) begin();
+  eye = [me.x, me.tall, me.z]; var c = Math.cos(me.pitch), f = Math.max(1.2, Math.min(1.55, 1.4 * w / h));
+  aim([me.x + Math.sin(me.yaw) * c, me.tall + Math.sin(me.pitch), me.z - Math.cos(me.yaw) * c], f * h / w, f, 0.04, 60 + Math.hypot(R.box[2] - R.box[0], R.box[3] - R.box[1]));
+}
+// One short step; along a wall it slides, into one it stops. True if it moved.
+function step(dx, dz) {
+  var l = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(l / 0.04)), any = false; dx /= n; dz /= n;
+  for (var i = 0; i < n; i++) {
+    if (free(me.x + dx, me.z + dz)) { me.x += dx; me.z += dz; }
+    else if (Math.abs(dx) > 1e-6 && free(me.x + dx, me.z)) me.x += dx;
+    else if (Math.abs(dz) > 1e-6 && free(me.x, me.z + dz)) me.z += dz;
+    else break;
+    any = true;
+  }
+  return any;
+}
+function walkTo(p) {
+  goal = [p[0], p[1]]; me.moved = true;
+  if (calm) { for (var i = 0; i < 600 && goal; i++) advance(0.03); draw(); } else go();
+}
+function advance(dt) {
+  if (!goal) return; var d = [goal[0] - me.x, goal[1] - me.z], l = Math.hypot(d[0], d[1]), s = Math.min(l, PACE * dt);
+  if (l < 0.02) { goal = null; return; }
+  if (!step(d[0] / l * s, d[1] / l * s) || Math.hypot(goal[0] - me.x, goal[1] - me.z) > l - s * 0.2) goal = null;
+}
+function wish() {
+  var on = function () { for (var i = 0; i < arguments.length; i++) if (held[arguments[i]]) return 1; return 0; };
+  return { ahead: on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") - push[1], side: on("KeyD") - on("KeyA") + push[0], turn: on("ArrowRight") - on("ArrowLeft") };
+}
+function go() { if (!clock) { clock = performance.now(); requestAnimationFrame(tick); } }
+function tick(now) {
+  var dt = Math.min(0.05, Math.max(0, (now - clock) / 1000)), v = wish(), l = Math.hypot(v.ahead, v.side);
+  if (mode !== "walk") { goal = null; clock = 0; return; }
+  if (l > 0.02) {
+    goal = null; me.moved = true; var k = PACE * dt / Math.max(1, l), c = Math.cos(me.yaw), s = Math.sin(me.yaw);
+    step((c * v.side + s * v.ahead) * k, (s * v.side - c * v.ahead) * k);
+  } else advance(dt);
+  me.yaw += v.turn * 1.6 * dt; draw();
+  if (goal || l > 0.02 || v.turn) { clock = now; requestAnimationFrame(tick); } else clock = 0;
+}
+// A small plan with where the viewer stands and looks; a tap on it goes there.
+function paintMap() {
+  var b = R.box, side = Math.min(150, w * 0.34), k = side / Math.max(0.5, b[2] - b[0], b[3] - b[1]), mw = (b[2] - b[0]) * k + 20, mh = (b[3] - b[1]) * k + 20, x0 = w - mw - 10, y0 = h - mh - 10;
+  map = { x: x0, y: y0, w: mw, h: mh, k: k }; var P = function (p) { return [x0 + 10 + (p[0] - b[0]) * k, y0 + 10 + (p[1] - b[1]) * k]; };
+  var path = function (pts, close) { c2.beginPath(); pts.forEach(function (p, i) { var q = P(p); if (i) c2.lineTo(q[0], q[1]); else c2.moveTo(q[0], q[1]); }); if (close) c2.closePath(); };
+  c2.save(); c2.fillStyle = "rgba(255,255,255,.92)"; c2.strokeStyle = "#dde4ec"; c2.lineWidth = 1; c2.fillRect(x0, y0, mw, mh); c2.strokeRect(x0, y0, mw, mh);
+  R.floors.forEach(function (p) { path(p, true); c2.fillStyle = "#eef4fa"; c2.fill(); }); R.f.forEach(function (f) { path(f.path, true); c2.fillStyle = "#d3dde8"; c2.fill(); });
+  c2.lineCap = "square"; R.s.forEach(function (s) { if (!s.kind) { path(s.path); c2.lineWidth = 2.5; c2.strokeStyle = "#27313d"; c2.stroke(); } }); c2.lineCap = "butt"; R.s.forEach(function (s) { if (s.kind) { path(s.path); c2.lineWidth = 3; c2.strokeStyle = s.kind === 2 ? "#8cc8f0" : s.kind === 1 ? "#d9a873" : "#fff"; c2.stroke(); } });
+  var m = P([me.x, me.z]), a = me.yaw - Math.PI / 2; c2.beginPath(); c2.moveTo(m[0], m[1]); c2.arc(m[0], m[1], 26, a - 0.6, a + 0.6); c2.closePath(); c2.fillStyle = "rgba(22,119,200,.28)"; c2.fill();
+  c2.beginPath(); c2.arc(m[0], m[1], 5.5, 0, 7); c2.fillStyle = "#1677c8"; c2.fill(); c2.lineWidth = 2; c2.strokeStyle = "#fff"; c2.stroke(); c2.restore();
+  if (goal) { c2.beginPath(); var up = false; for (var i = 0; i <= 28; i++) { var q = project([goal[0] + Math.cos(i * Math.PI / 14) * 0.18, 0.01, goal[1] + Math.sin(i * Math.PI / 14) * 0.18]); if (!q) { up = false; continue; } if (up) c2.lineTo(q[0], q[1]); else c2.moveTo(q[0], q[1]); up = true; } c2.lineWidth = 3; c2.strokeStyle = "#1677c8"; c2.stroke(); }
+}
+function tapInside(x, y) {
+  if (map && x > map.x && x < map.x + map.w && y > map.y && y < map.y + map.h) {
+    var p = [(x - map.x - 10) / map.k + R.box[0], (y - map.y - 10) / map.k + R.box[1]];
+    if (free(p[0], p[1])) { goal = null; me.x = p[0]; me.z = p[1]; me.moved = true; draw(); } return;
+  }
+  if (me.ruler) { mark(x, y); return; }
+  var at = hit(x, y); if (at) walkTo([at[0], at[2]]);
+}
+var stick = $("stick"), knob = stick.firstElementChild;
+function steer(e) { var b = stick.getBoundingClientRect(), x = (e.clientX - b.left - b.width / 2) / 40, y = (e.clientY - b.top - b.height / 2) / 40, l = Math.max(1, Math.hypot(x, y)); push = [x / l, y / l]; knob.style.transform = "translate(" + push[0] * 34 + "px," + push[1] * 34 + "px)"; go(); }
+function letGo() { push = [0, 0]; knob.style.transform = ""; }
+stick.addEventListener("pointerdown", function (e) { e.stopPropagation(); stick.setPointerCapture(e.pointerId); steer(e); });
+stick.addEventListener("pointermove", function (e) { if (stick.hasPointerCapture(e.pointerId)) { e.stopPropagation(); steer(e); } });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(function (n) { stick.addEventListener(n, function (e) { e.stopPropagation(); letGo(); }); });
+var KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+window.addEventListener("keydown", function (e) { if (mode !== "walk" || !R || e.metaKey || e.ctrlKey || e.altKey || KEYS.indexOf(e.code) < 0) return; e.preventDefault(); held[e.code] = true; go(); });
+window.addEventListener("keyup", function (e) { delete held[e.code]; }); window.addEventListener("blur", function () { held = {}; letGo(); });
+$("ruler").onclick = function () { me.ruler = !me.ruler; marks = []; goal = null; $("ruler").setAttribute("aria-pressed", me.ruler); draw(); };
+$("eye").onclick = function () { me.tall = me.tall === 1.6 ? 1.8 : me.tall === 1.8 ? 1.2 : 1.6; tallness(); draw(); };
+function tallness() { $("eye").textContent = size(me.tall); $("eye").setAttribute("aria-label", T.eye + " " + size(me.tall)); }
 
 // ---------------------------------------------------------------- touch
 function mark(x, y) {
@@ -392,15 +539,16 @@ stage.addEventListener("pointermove", function (e) {
   if (!fingers[e.pointerId]) return; fingers[e.pointerId] = point(e); var now = pinch(), dx = now.x - last.x, dy = now.y - last.y; moved += Math.abs(dx) + Math.abs(dy);
   if (moved < 6) { last = now; return; }
   var two = now.d > 0 && last.d > 0;
+  if (mode === "walk") { var turn = 1 / (M.A * w / 2); me.yaw -= dx * turn; me.pitch = Math.max(-1.35, Math.min(1.35, me.pitch + dy * turn)); last = now; draw(); return; }
   if (two) zoomAt(now.x, now.y, now.d / last.d);
   if (mode === "plan") { view.x += dx; view.y += dy; }
   else if (two || e.shiftKey) { var k = 0.006 * Math.max(1, R.top) * cam.far, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.x -= (dx * c + dy * s) * k; cam.z -= (dy * c - dx * s) * k; }
   else { cam.yaw -= dx * 0.008; cam.pitch = Math.max(0.05, Math.min(1.5, cam.pitch + dy * 0.008)); }
   last = now; draw();
 });
-function lift(e) { if (!fingers[e.pointerId]) return; var p = point(e); delete fingers[e.pointerId]; if (Object.keys(fingers).length) last = pinch(); else if (e.type === "pointerup" && moved < 6) mark(p[0], p[1]); }
+function lift(e) { if (!fingers[e.pointerId]) return; var p = point(e); delete fingers[e.pointerId]; if (Object.keys(fingers).length) last = pinch(); else if (e.type === "pointerup" && moved < 6) { if (mode === "walk") tapInside(p[0], p[1]); else mark(p[0], p[1]); } }
 stage.addEventListener("pointerup", lift); stage.addEventListener("pointercancel", lift);
-stage.addEventListener("wheel", function (e) { e.preventDefault(); var p = point(e); zoomAt(p[0], p[1], Math.exp(-e.deltaY * 0.0018)); draw(); }, { passive: false });
+stage.addEventListener("wheel", function (e) { if (mode === "walk") return; e.preventDefault(); var p = point(e); zoomAt(p[0], p[1], Math.exp(-e.deltaY * 0.0018)); draw(); }, { passive: false });
 
 // ---------------------------------------------------------------- the page
 function table() {
@@ -439,14 +587,16 @@ function words() {
   $("facts").textContent = [a ? T.area + " " + area(a) : "", wallsUp.length ? T.ceiling + " " + size(wallsUp[wallsUp.length >> 1]) : ""].filter(Boolean).join(" · ");
   $("cols").replaceChildren.apply($("cols"), [T.name, T.width, T.depth, T.height].map(function (s) { var c = document.createElement("th"); c.scope = "col"; c.textContent = s; return c; }));
   $("rows").replaceChildren.apply($("rows"), table().map(function (r) { var tr = document.createElement("tr"); r.forEach(function (v, i) { var c = document.createElement("td"); c.textContent = i ? (v === null ? "–" : size(v)) : v; tr.appendChild(c); }); return tr; }));
-  $("metric").setAttribute("aria-pressed", !feet); $("feet").setAttribute("aria-pressed", feet); draw();
+  $("metric").setAttribute("aria-pressed", !feet); $("feet").setAttribute("aria-pressed", feet); tallness(); draw();
 }
-function setMode(m) { if (m !== mode) marks = []; mode = m; $("planTab").setAttribute("aria-pressed", m === "plan"); $("modelTab").setAttribute("aria-pressed", m === "model"); draw(); }
+function setMode(m) { if (m !== mode) marks = []; mode = m; $("planTab").setAttribute("aria-pressed", m === "plan"); $("modelTab").setAttribute("aria-pressed", m === "model"); $("walkTab").setAttribute("aria-pressed", m === "walk");
+  var on = m === "walk"; stage.classList.toggle("walk", on); $("walkTools").classList.toggle("hidden", !on); $("stick").classList.toggle("hidden", !on || !touch); $("fit").setAttribute("aria-label", on ? T.start : T.fit);
+  me.ruler = false; $("ruler").setAttribute("aria-pressed", false); goal = null; held = {}; letGo(); M = null; draw(); }
 function say(t, x) { $("goneTitle").textContent = t; $("goneText").textContent = x || ""; $("gone").classList.remove("hidden"); $("room").classList.add("hidden"); }
-$("planTab").textContent = T.plan; $("modelTab").textContent = T.model; $("clear").textContent = T.clear; $("fit").setAttribute("aria-label", T.fit);
+$("planTab").textContent = T.plan; $("modelTab").textContent = T.model; $("walkTab").textContent = T.walk; $("ruler").setAttribute("aria-label", T.ruler); $("clear").textContent = T.clear; $("fit").setAttribute("aria-label", T.fit);
 $("sizesTitle").textContent = T.sizes; $("csv").textContent = T.csv; $("dxf").textContent = T.dxf; $("note").textContent = T.note; $("app").textContent = T.app;
-$("planTab").onclick = function () { setMode("plan"); }; $("modelTab").onclick = function () { setMode("model"); };
-$("clear").onclick = function () { marks = []; draw(); }; $("fit").onclick = reset;
+$("planTab").onclick = function () { setMode("plan"); }; $("modelTab").onclick = function () { setMode("model"); }; $("walkTab").onclick = function () { setMode("walk"); };
+$("clear").onclick = function () { marks = []; draw(); }; $("fit").onclick = function () { if (mode === "walk") begin(); else reset(); };
 $("metric").onclick = function () { feet = false; words(); }; $("feet").onclick = function () { feet = true; words(); };
 $("csv").onclick = function () {
   var unit = feet ? " (in)" : " (m)", num = function (v) { return v === null ? "" : feet ? (v / 0.0254).toFixed(1) : v.toFixed(3); };
@@ -471,7 +621,7 @@ fetch(api + "/rest/v1/rpc/room_share_open", { method: "POST", headers: { apikey:
     R = share && share.room ? read(share.room) : null;
     if (!R) { say(T.goneT, T.goneX); return; }
     $("title").textContent = share.title; document.title = share.title + " – M2Kit"; $("gone").classList.add("hidden"); $("room").classList.remove("hidden"); words(); fitCanvas();
-    if (local) window.roomShareTest = { room: R, toScreen: toScreen, project: project, marks: function () { return marks; }, dxf: dxf };
+    if (local) window.roomShareTest = { room: R, toScreen: toScreen, project: project, marks: function () { return marks; }, dxf: dxf, me: me, free: free, clearance: room, walkTo: walkTo, advance: advance, goal: function () { return goal; }, size: function () { return [w, h]; } };
   }, function () { say(T.offT, T.offX); });
 })();
 </script>
