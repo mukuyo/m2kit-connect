@@ -68,8 +68,16 @@ a.button{display:block;text-align:center;margin-top:20px;padding:14px;border-rad
   $("note").textContent = t("M2Kit が開いたら「つなぐ」を押し、この画面に戻ってください。自動で次に進みます。",
     "When M2Kit opens, press Connect, then come back here. This page continues on its own.");
   $("hint").textContent = t("M2Kit にはこの端末でログインしておいてください。", "Sign in to M2Kit on this device first.");
-  var shown = false;
+  var shown = false, waiting = false;
+  // Asked only while this page is on screen (#382). The connector hands the
+  // code out on the answer, and a page behind M2Kit that then left for
+  // Claude did not always arrive: on Android five approvals in a row were
+  // given a code that Claude never exchanged. Back on screen, it goes on.
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && waiting) { waiting = false; poll(); }
+  });
   function poll() {
+    if (document.hidden) { waiting = true; return; }
     fetch(api + "/authorize/status?request=" + encodeURIComponent(request), { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (j) {
@@ -82,6 +90,11 @@ a.button{display:block;text-align:center;margin-top:20px;padding:14px;border-rad
         if (j.redirect) {
           $("note").textContent = j.status === "approved" ? t("つなぎました。Claude に戻ります…", "Connected. Returning to Claude…")
                                                           : t("つなぎませんでした。Claude に戻ります…", "Not connected. Returning to Claude…");
+          // A tap of one's own when the browser does not follow by itself.
+          $("open").href = j.redirect;
+          $("open").textContent = t("Claude に戻る", "Back to Claude");
+          $("open").classList.remove("hidden");
+          $("hint").textContent = t("自動で進まない時は、ボタンを押してください。", "If nothing happens, press the button.");
           location.replace(j.redirect);
           return;
         }
